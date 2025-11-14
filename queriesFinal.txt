@@ -1,0 +1,82 @@
+-- A: Count of students per course
+SELECT c.course_title, COUNT(s.matric_no) AS num_students
+FROM courses c
+LEFT JOIN students s ON c.course_id = s.course_id
+GROUP BY c.course_id;
+
+-- B: List all students with their hall/flat placement (if any)
+SELECT st.first_name, st.last_name, l.room_number, h.hall_name, f.flat_number
+FROM students st
+LEFT JOIN leases l ON st.matric_no = l.matric_no
+LEFT JOIN places p ON l.place_no = p.place_no
+LEFT JOIN halls h ON p.hall_id = h.hall_id
+LEFT JOIN flats f ON p.flat_id = f.flat_id;
+
+-- C: Total rent per hall
+SELECT h.hall_name, SUM(p.monthly_rent) AS total_rent
+FROM places p
+JOIN halls h ON p.hall_id = h.hall_id
+GROUP BY h.hall_id;
+
+-- D: Total inspections and unsatisfactory inspections per flat
+SELECT f.flat_number, COUNT(ins.inspection_id) AS total_inspections,
+       SUM(CASE WHEN ins.satisfactory = 0 THEN 1 ELSE 0 END) AS unsatisfactory_count
+FROM flats f
+LEFT JOIN inspections ins ON f.flat_id = ins.flat_id
+GROUP BY f.flat_id;
+
+-- E: Overdue invoices (amount_due not paid and past due date)
+SELECT i.invoice_no, s.first_name, s.last_name, i.amount_due, i.due_date
+FROM invoices i
+JOIN leases l ON i.lease_no = l.lease_no
+JOIN students s ON l.matric_no = s.matric_no
+WHERE i.paid_date IS NULL AND i.due_date < CURDATE();
+
+-- F: Students with special needs
+SELECT matric_no, first_name, last_name, special_needs
+FROM students
+WHERE special_needs IS NOT NULL AND special_needs <> '';
+
+-- G: Staff managing halls
+SELECT s.first_name, s.last_name, h.hall_name
+FROM staff s
+JOIN halls h ON s.staff_no = h.manager_staff_no;
+
+-- H: Students and their advisors
+SELECT st.first_name AS student_first, st.last_name AS student_last,
+       sf.first_name AS advisor_first, sf.last_name AS advisor_last
+FROM students st
+LEFT JOIN staff sf ON st.advisor_staff_no = sf.staff_no;
+
+-- I: Flats with highest number of bedrooms
+SELECT flat_number, num_bedrooms
+FROM flats
+WHERE num_bedrooms = (SELECT MAX(num_bedrooms) FROM flats);
+
+-- J: Next of kin contacts for students
+SELECT s.first_name AS student_first, s.last_name AS student_last,
+       n.name AS nok_name, n.relationship, n.contact_phone
+FROM students s
+JOIN nextofkin n ON s.matric_no = n.matric_no;
+
+-- K: Leases ending soon (next 30 days)
+SELECT l.lease_no, s.first_name, s.last_name, l.leave_date
+FROM leases l
+JOIN students s ON l.matric_no = s.matric_no
+WHERE l.leave_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY);
+
+-- L: Total rent collected per semester
+SELECT i.semester, SUM(i.amount_due) AS total_due
+FROM invoices i
+GROUP BY i.semester;
+
+-- M: Students on scholarship or special comments
+SELECT first_name, last_name, comments
+FROM students
+WHERE comments IS NOT NULL AND comments <> '';
+
+-- N: Flats never inspected
+SELECT f.flat_number
+FROM flats f
+LEFT JOIN inspections ins ON f.flat_id = ins.flat_id
+WHERE ins.inspection_id IS NULL;
